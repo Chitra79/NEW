@@ -1,0 +1,1223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>J.A.R.V.I.S. // GOD'S EYE RECONNAISSANCE HUD</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root {
+  --cyan: #00f0ff;
+  --cyan-dim: rgba(0, 240, 255, 0.25);
+  --cyan-glow: rgba(0, 240, 255, 0.45);
+  --blue: #007aff;
+  --bg: #02070e;
+  --bg-trans: rgba(2, 11, 20, 0.92);
+  --panel: rgba(4, 18, 32, 0.88);
+  --panel-border: rgba(0, 240, 255, 0.28);
+  --line: rgba(0, 240, 255, 0.18);
+  --text: #dcf7ff;
+  --muted: #6b93a8;
+  --amber: #ffb700;
+  --green: #00ff9d;
+  --red: #ff3366;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: radial-gradient(ellipse at 50% 40%, #061e32 0%, #020810 65%, #000308 100%);
+  color: var(--text);
+  font: 12px/1.4 'SF Mono', 'Courier New', 'Consolas', monospace;
+  overflow: hidden;
+  height: 100vh;
+  user-select: none;
+}
+/* Cyber Grid Overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+  z-index: 1;
+}
+/* Scanline effect */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.12), rgba(0,0,0,0.12) 1px, transparent 1px, transparent 2px);
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.7;
+}
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+  outline: none;
+}
+button {
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.12), rgba(0, 60, 100, 0.3));
+  border: 1px solid var(--panel-border);
+  color: var(--cyan);
+  padding: 6px 12px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 10px;
+  transition: all 0.2s ease;
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+button:hover {
+  background: rgba(0, 240, 255, 0.25);
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan-glow);
+  color: #fff;
+}
+button:active { transform: scale(0.97); }
+input {
+  background: rgba(2, 14, 25, 0.9);
+  border: 1px solid var(--panel-border);
+  color: #fff;
+  padding: 8px 10px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
+input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan-dim);
+}
+
+.app {
+  position: relative;
+  z-index: 2;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: 56px 1fr 28px;
+  gap: 8px;
+  padding: 10px;
+  max-width: 1920px;
+  margin: auto;
+}
+
+/* TOP HEADER */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--panel-border);
+  background: var(--bg-trans);
+  padding: 0 16px;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.08), inset 0 0 15px rgba(0, 240, 255, 0.04);
+  position: relative;
+}
+.brand-wrap { display: flex; align-items: baseline; gap: 12px; }
+.brand {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #fff;
+  text-shadow: 0 0 10px var(--cyan);
+}
+.brand span { color: var(--cyan); }
+.sub { font-size: 9px; color: var(--muted); letter-spacing: 2px; }
+.top-actions { display: flex; align-items: center; gap: 10px; }
+.telemetry-chip {
+  font-size: 10px;
+  letter-spacing: 1px;
+  padding: 4px 8px;
+  background: rgba(0, 255, 157, 0.08);
+  border: 1px solid rgba(0, 255, 157, 0.3);
+  color: var(--green);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pulse-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--green);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--green);
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+/* MAIN HUD GRID */
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(360px, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+.panel {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  box-shadow: inset 0 0 30px rgba(0, 240, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.panelhead {
+  height: 38px;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(0, 240, 255, 0.04);
+  color: var(--cyan);
+  letter-spacing: 2px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.panelhead .tag {
+  color: var(--muted);
+  font-weight: normal;
+  letter-spacing: 1px;
+  font-size: 9px;
+}
+
+/* GLOBE SECTION */
+.globePanel { position: relative; }
+.earthwrap {
+  position: absolute;
+  inset: 38px 0 0;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #07253d 0%, #020912 70%);
+}
+.earth { width: 100%; height: 100%; }
+
+/* HUD Reticle Overlay */
+.hud-target-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 140px;
+  height: 140px;
+  border: 1px dashed var(--cyan-dim);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  animation: rotateReticle 24s linear infinite;
+}
+.hud-target-reticle::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 50%;
+  border-top-color: var(--cyan);
+  border-bottom-color: var(--cyan);
+}
+.hud-target-reticle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--cyan);
+}
+@keyframes rotateReticle { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+/* Floating Coordinates & Telemetry Box */
+.hud-telemetry {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(2, 10, 18, 0.85);
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10px;
+  backdrop-filter: blur(4px);
+}
+.hud-telemetry span b { color: var(--cyan); }
+
+/* Left Bottom Controls */
+.leftbottom {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  z-index: 4;
+  flex-wrap: wrap;
+  background: rgba(2, 11, 20, 0.85);
+  border: 1px solid var(--line);
+  padding: 8px;
+  backdrop-filter: blur(6px);
+}
+.search-box {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-width: 220px;
+}
+.search-box input { flex: 1; }
+.target-badge {
+  font-size: 10px;
+  color: var(--cyan);
+  border: 1px solid var(--panel-border);
+  padding: 6px 10px;
+  background: rgba(0, 240, 255, 0.08);
+  white-space: nowrap;
+}
+
+/* RIGHT SECTION */
+.right {
+  display: grid;
+  grid-template-rows: minmax(260px, 1fr) minmax(320px, 1.25fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+/* CARTOGRAPHY MAP */
+.mapbody {
+  flex: 1;
+  position: relative;
+  background: #030d17;
+  overflow: hidden;
+}
+#hudMapContainer { width: 100%; height: 100%; }
+.mapmodes { display: flex; gap: 4px; }
+.mapmodes button { padding: 4px 8px; font-size: 9px; }
+.mapmodes button.active {
+  background: var(--cyan);
+  color: #000;
+  font-weight: bold;
+}
+.maphint {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  background: rgba(2, 10, 18, 0.9);
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  font-size: 9px;
+  color: var(--muted);
+  z-index: 400;
+}
+
+/* TACTICAL CAMERAS & OPERATOR FEED */
+.camcontent {
+  flex: 1;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.camtoolbar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.camtoolbar select {
+  background: rgba(2, 14, 25, 0.9);
+  border: 1px solid var(--panel-border);
+  color: var(--cyan);
+  padding: 6px;
+  font-size: 10px;
+}
+
+/* OPERATOR LIVE FEED BOX */
+.operator-cam-box {
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  background: rgba(2, 12, 22, 0.95);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  box-shadow: 0 0 15px rgba(0, 240, 255, 0.1);
+}
+.operator-cam-box::before {
+  content: 'OPERATOR SURVEILLANCE FEED // OPTICAL-1';
+  font-size: 9px;
+  color: var(--cyan);
+  letter-spacing: 1.5px;
+  font-weight: bold;
+}
+.operator-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #000;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.operator-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+}
+/* Video Filters */
+.filter-normal { filter: none; }
+.filter-cyan { filter: contrast(120%) brightness(95%) hue-rotate(170deg) saturate(180%); }
+.filter-nv { filter: contrast(130%) brightness(110%) hue-rotate(80deg) saturate(220%); }
+.filter-thermal { filter: contrast(160%) brightness(105%) invert(100%) hue-rotate(280deg) saturate(300%); }
+
+.operator-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px;
+}
+.overlay-top { display: flex; justify-content: space-between; font-size: 9px; color: var(--cyan); }
+.overlay-bottom { display: flex; justify-content: space-between; font-size: 9px; color: var(--green); }
+.target-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 60px;
+  height: 60px;
+  border: 1px solid rgba(0, 240, 255, 0.4);
+}
+.target-crosshair::before, .target-crosshair::after {
+  content: '';
+  position: absolute;
+  background: var(--cyan);
+}
+.target-crosshair::before { width: 100%; height: 1px; top: 50%; left: 0; }
+.target-crosshair::after { height: 100%; width: 1px; left: 50%; top: 0; }
+.operator-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.operator-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* PUBLIC CAMS GRID */
+.camgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.camcard {
+  border: 1px solid var(--panel-border);
+  background: rgba(3, 15, 27, 0.85);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.camcard b { font-size: 11px; color: #fff; line-height: 1.2; }
+.camcard small { font-size: 9px; color: var(--muted); }
+.camcard img {
+  width: 100%;
+  height: 85px;
+  object-fit: cover;
+  background: #02070e;
+  border: 1px solid var(--line);
+}
+.camdistance { color: var(--green); font-size: 9px; }
+
+/* YOUTUBE RESULTS */
+.ytlist { display: grid; gap: 6px; margin-top: 6px; }
+.ytresult {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--panel-border);
+  background: rgba(2, 12, 22, 0.9);
+  align-items: center;
+}
+.ytresult img {
+  width: 100px;
+  height: 56px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+.ytmeta b { font-size: 10px; color: #fff; display: block; }
+.ytmeta small { font-size: 9px; color: var(--muted); display: block; margin: 2px 0; }
+.ytbadge { color: var(--green); font-size: 8px; font-weight: bold; }
+.ytbuttons { display: flex; gap: 4px; margin-top: 4px; }
+
+/* FOOTER */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--panel-border);
+  background: var(--bg-trans);
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+/* MODAL */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 5, 10, 0.88);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  backdrop-filter: blur(6px);
+}
+.playbox {
+  width: min(960px, 92vw);
+  background: #020a14;
+  border: 1px solid var(--cyan);
+  padding: 14px;
+  box-shadow: 0 0 40px rgba(0, 240, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.playhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--cyan);
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  font-weight: bold;
+}
+.playstage {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #000;
+  border: 1px solid var(--line);
+}
+.playstage iframe, .playstage video { width: 100%; height: 100%; border: 0; }
+
+/* Tactical Pulse Radar Keyframe for Leaflet */
+.radar-pulse-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan);
+  position: relative;
+}
+.radar-pulse-icon::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 2px solid var(--cyan);
+  animation: radarWave 2s infinite ease-out;
+}
+@keyframes radarWave {
+  0% { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  .app { height: auto; grid-template-rows: 56px auto 28px; }
+  .main { grid-template-columns: 1fr; }
+  .globePanel { height: 50vh; min-height: 380px; }
+  .right { grid-template-rows: 320px auto; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- TOP HEADER -->
+  <header class="top">
+    <div class="brand-wrap">
+      <div class="brand">J.A.R.V.I.S. <span>// GOD'S EYE</span></div>
+      <div class="sub">GLOBAL TACTICAL RECONNAISSANCE SYSTEM</div>
+    </div>
+    <div class="top-actions">
+      <div class="telemetry-chip">
+        <div class="pulse-dot"></div>
+        <span id="telemetryStatus">ORBITAL UPLINK ACTIVE</span>
+      </div>
+      <button id="gpsBtn" title="Pinpoint my exact current GPS coordinates">🛰 MY GPS</button>
+      <button id="camToggleTopBtn">📹 OPERATOR CAM</button>
+      <button id="saveBaseBtn" title="Save current target location as default JARVIS base">💾 SAVE AS BASE</button>
+    </div>
+  </header>
+
+  <!-- MAIN HUD PANELS -->
+  <main class="main">
+    <!-- PANEL 1: PLANETARY ORBITAL VIEW -->
+    <section class="panel globePanel">
+      <div class="panelhead">
+        <span>01 // PLANETARY OBSERVATION</span>
+        <span id="coordsReadout" style="color:#fff">LAT --.--°  LON --.--°</span>
+      </div>
+      <div class="earthwrap">
+        <div class="hud-target-reticle"></div>
+        <div class="hud-telemetry">
+          <span>TARGET: <b id="telemetryTarget">INITIALIZING...</b></span>
+          <span>ORBIT ALT: <b>420.5 KM</b></span>
+          <span>SATELLITE LOCK: <b style="color:var(--green)">14 SAT // DGPS OK</b></span>
+          <span>RESOLVE ACCURACY: <b>0.25 M/PX</b></span>
+        </div>
+        <div id="earth" class="earth"></div>
+        
+        <!-- Controls at bottom of Globe -->
+        <div class="leftbottom">
+          <div class="search-box">
+            <input id="placeInput" placeholder="Locate target, city, base, landmark…" autocomplete="off">
+            <button id="goBtn">ACQUIRE TARGET</button>
+          </div>
+          <button id="centerBaseBtn">🎯 CENTER BASE</button>
+          <button id="resetViewBtn">GLOBAL VIEW</button>
+          <span class="target-badge" id="locationChip">LOCKING COORDINATES...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN -->
+    <div class="right">
+      <!-- PANEL 2: CARTOGRAPHY & TACTICAL MAP -->
+      <section class="panel">
+        <div class="panelhead">
+          <span>02 // TACTICAL CARTOGRAPHY</span>
+          <div class="mapmodes">
+            <button id="satMapBtn" class="active" type="button">SATELLITE</button>
+            <button id="streetMapBtn" type="button">STREET</button>
+            <button id="terrainMapBtn" type="button">TERRAIN</button>
+          </div>
+        </div>
+        <div class="mapbody">
+          <div id="hudMapContainer"></div>
+          <div class="maphint" id="mapHint">Synchronizing tactical telemetry…</div>
+        </div>
+      </section>
+
+      <!-- PANEL 3: SURVEILLANCE & OPERATOR CAMERA -->
+      <section class="panel">
+        <div class="panelhead">
+          <span>03 // SURVEILLANCE & LOCAL FEEDS</span>
+          <span class="tag">SECURE SENSORS</span>
+        </div>
+        <div class="camcontent">
+          <!-- OPERATOR LIVE CAMERA FEED -->
+          <div class="operator-cam-box">
+            <div class="operator-viewport" id="operatorViewport">
+              <video id="operatorVideo" class="operator-video" autoplay playsinline muted></video>
+              <div class="operator-overlay" id="operatorOverlay" style="display:none">
+                <div class="overlay-top">
+                  <span>● LIVE REC // 1080P</span>
+                  <span id="camClock">00:00:00.000</span>
+                </div>
+                <div class="target-crosshair"></div>
+                <div class="overlay-bottom">
+                  <span id="camFilterTag">MODE: TACTICAL CYAN</span>
+                  <span>ENCRYPTED UPLINK</span>
+                </div>
+              </div>
+              <div class="operator-placeholder" id="operatorPlaceholder">
+                <span>[ OPERATOR CAMERA OFFLINE ]</span>
+                <button id="startCamBtn">CONNECT OPERATOR CAM</button>
+              </div>
+            </div>
+            <div class="operator-controls">
+              <button id="toggleFilterBtn" style="display:none">CYCLE FILTER</button>
+              <button id="snapshotBtn" style="display:none">CAPTURE FRAME</button>
+              <button id="stopCamBtn" style="display:none; border-color:var(--red); color:var(--red)">DISCONNECT</button>
+            </div>
+          </div>
+
+          <!-- PUBLIC SURVEILLANCE RADAR -->
+          <div class="camtoolbar">
+            <label style="color:var(--muted); font-size:10px">SCAN RADIUS:</label>
+            <select id="camRadius">
+              <option value="10">10 KM</option>
+              <option value="25" selected>25 KM</option>
+              <option value="50">50 KM</option>
+              <option value="100">100 KM</option>
+            </select>
+            <button id="scanCamsBtn">RE-SCAN AREA</button>
+            <span id="camStatus" style="font-size:9px; color:var(--muted); flex:1">Scanning sensors…</span>
+          </div>
+
+          <!-- CAM RESULTS GRID -->
+          <div class="camgrid" id="camResults"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <span>J.A.R.V.I.S. MK-LIV // DEFENSE SENSORS</span>
+    <span id="footerClock">TACTICAL TIME • SYNCHRONIZING</span>
+    <span>STATUS: ALL SENSORS NOMINAL</span>
+  </footer>
+</div>
+
+<!-- VIDEO PLAYER MODAL -->
+<div class="modal" id="playerModal">
+  <div class="playbox">
+    <div class="playhead">
+      <span id="playerTitle">SURVEILLANCE STREAM</span>
+      <button id="closePlayerBtn">TERMINATE FEED ✕</button>
+    </div>
+    <div class="playstage" id="playStage"></div>
+  </div>
+</div>
+
+<!-- SCRIPTS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/hls.js@1.5.17/dist/hls.min.js"></script>
+<script src="https://unpkg.com/globe.gl@2.41.2/dist/globe.gl.min.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// Dynamic Target State — No hardcoded static location!
+let target = {
+  name: "Global Earth",
+  lat: 20.0,
+  lon: 0.0,
+  configured: false
+};
+
+let hudMap = null;
+let hudMarker = null;
+let hudCircle = null;
+let mapLayers = {};
+let activeMapLayer = 'SATELLITE';
+let operatorStream = null;
+let activeFilterIdx = 0;
+const filters = ['filter-cyan', 'filter-nv', 'filter-thermal', 'filter-normal'];
+const filterNames = ['TACTICAL CYAN', 'NIGHT VISION', 'THERMAL SPECTRUM', 'REAL OPTICAL'];
+
+// ── 3D GLOBE INITIALIZATION ─────────────────────────────────────────────────
+const earthElem = $('earth');
+const globe = Globe()(earthElem)
+  .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg?v=day')
+  .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
+  .backgroundColor('rgba(0,0,0,0)')
+  .showAtmosphere(true)
+  .atmosphereColor('#00f0ff')
+  .atmosphereAltitude(0.22)
+  .pointOfView({ lat: target.lat, lng: target.lon, altitude: 2.2 }, 0)
+  .pointsData([{ lat: target.lat, lng: target.lon, size: 0.7, color: '#00f0ff' }])
+  .pointAltitude('size')
+  .pointColor('color')
+  .pointRadius(0.25)
+  .ringsData([{ lat: target.lat, lng: target.lon, maxR: 5, propagationSpeed: 2, repeatPeriod: 1000 }])
+  .ringColor(() => '#00f0ff')
+  .ringMaxRadius('maxR')
+  .ringPropagationSpeed('propagationSpeed')
+  .ringRepeatPeriod('repeatPeriod')
+  .onGlobeClick(({ lat, lng }) => {
+    target = { name: `${lat.toFixed(3)}, ${lng.toFixed(3)}`, lat, lon: lng, configured: false };
+    updateTarget(true);
+    reverseGeocode(lat, lng);
+  });
+
+globe.controls().autoRotate = true;
+globe.controls().autoRotateSpeed = 0.3;
+globe.controls().enableDamping = true;
+
+// ── TACTICAL AUDIO BEEP (Web Audio API) ──────────────────────────────────────
+const audioCtx = window.AudioContext ? new AudioContext() : null;
+function playHudBeep(freq = 1200, duration = 0.08) {
+  if (!audioCtx) return;
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (e) {}
+}
+
+// ── TARGET UPDATE & FOCUS ───────────────────────────────────────────────────
+function updateTarget(scanCams = true) {
+  playHudBeep(1400, 0.1);
+  const latStr = `${Math.abs(target.lat).toFixed(4)}° ${target.lat >= 0 ? 'N' : 'S'}`;
+  const lonStr = `${Math.abs(target.lon).toFixed(4)}° ${target.lon >= 0 ? 'E' : 'W'}`;
+
+  $('coordsReadout').textContent = `LAT ${latStr}  LON ${lonStr}`;
+  $('locationChip').textContent = `TARGET: ${target.name.toUpperCase().slice(0, 30)}`;
+  $('telemetryTarget').textContent = target.name.toUpperCase();
+  $('placeInput').value = target.name;
+
+  // Animate Globe
+  globe.pointsData([{ lat: target.lat, lng: target.lon, size: 0.8, color: '#00f0ff' }]);
+  globe.ringsData([{ lat: target.lat, lng: target.lon, maxR: 6, propagationSpeed: 2.5, repeatPeriod: 1200 }]);
+  globe.pointOfView({ lat: target.lat, lng: target.lon, altitude: 1.6 }, 1100);
+
+  // Update Cartography Map
+  loadMap();
+
+  if (scanCams) {
+    loadCameras();
+    setTimeout(() => searchYoutubeLivestreams(target.name), 600);
+  }
+}
+
+// ── LEAFLET MAP ENGINE ──────────────────────────────────────────────────────
+function initMap() {
+  if (hudMap || !window.L) return;
+
+  hudMap = L.map('hudMapContainer', {
+    zoomControl: true,
+    scrollWheelZoom: true,
+    preferCanvas: true
+  }).setView([target.lat, target.lon], 13);
+
+  // Tactical Layer definitions
+  mapLayers.SATELLITE = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Tiles © Esri'
+  });
+  mapLayers.STREET = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© OpenStreetMap'
+  });
+  mapLayers.TERRAIN = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+    maxZoom: 17,
+    attribution: '© OpenTopoMap'
+  });
+
+  mapLayers[activeMapLayer].addTo(hudMap);
+
+  // Custom Radar Pulsing Icon
+  const radarIcon = L.divIcon({
+    className: 'radar-pulse-icon',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12]
+  });
+
+  hudMarker = L.marker([target.lat, target.lon], { icon: radarIcon }).addTo(hudMap);
+  hudCircle = L.circle([target.lat, target.lon], {
+    radius: 2500,
+    color: '#00f0ff',
+    fillColor: '#00f0ff',
+    fillOpacity: 0.1,
+    weight: 1
+  }).addTo(hudMap);
+}
+
+function setMapMode(mode) {
+  activeMapLayer = mode;
+  document.querySelectorAll('.mapmodes button').forEach(b => {
+    b.classList.toggle('active', b.id === { STREET: 'streetMapBtn', SATELLITE: 'satMapBtn', TERRAIN: 'terrainMapBtn' }[mode]);
+  });
+  if (!hudMap) {
+    initMap();
+    return;
+  }
+  Object.values(mapLayers).forEach(layer => {
+    if (hudMap.hasLayer(layer)) hudMap.removeLayer(layer);
+  });
+  mapLayers[mode].addTo(hudMap);
+  hudMap.invalidateSize();
+}
+
+function loadMap() {
+  if (!hudMap) {
+    initMap();
+  }
+  if (hudMap) {
+    hudMap.setView([target.lat, target.lon], Math.max(hudMap.getZoom(), 13), { animate: true });
+    if (hudMarker) hudMarker.setLatLng([target.lat, target.lon]);
+    if (hudCircle) hudCircle.setLatLng([target.lat, target.lon]);
+    hudMap.invalidateSize();
+    $('mapHint').textContent = `${target.name} • ${target.lat.toFixed(4)}, ${target.lon.toFixed(4)} [${activeMapLayer}]`;
+  }
+}
+
+// ── LOCATION ACQUISITION & SEARCH ───────────────────────────────────────────
+async function locatePlace(query) {
+  const q = (query || $('placeInput').value).trim();
+  if (!q) return;
+  $('goBtn').textContent = 'SCANNING…';
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    if (!data.length) throw new Error('Target not found');
+    const d = data[0];
+    target = {
+      name: d.display_name.split(',').slice(0, 3).join(','),
+      lat: parseFloat(d.lat),
+      lon: parseFloat(d.lon),
+      configured: false
+    };
+    updateTarget(true);
+  } catch (err) {
+    $('mapHint').textContent = `Target search failed: ${err.message}`;
+  } finally {
+    $('goBtn').textContent = 'ACQUIRE TARGET';
+  }
+}
+
+async function reverseGeocode(lat, lon) {
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
+    const data = await res.json();
+    if (data.display_name) {
+      target.name = data.name || data.display_name.split(',').slice(0, 3).join(',');
+      $('placeInput').value = target.name;
+      $('locationChip').textContent = `TARGET: ${target.name.toUpperCase().slice(0, 30)}`;
+      $('telemetryTarget').textContent = target.name.toUpperCase();
+      loadCameras();
+      setTimeout(() => searchYoutubeLivestreams(target.name), 600);
+    }
+  } catch (e) {}
+}
+
+// GPS Acquisition
+function acquireGpsLocation() {
+  if (!navigator.geolocation) {
+    alert("Geolocation is not supported by your browser environment.");
+    return;
+  }
+  $('gpsBtn').textContent = 'ACQUIRING…';
+  playHudBeep(1800, 0.15);
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      $('gpsBtn').textContent = '🛰 MY GPS';
+      target = {
+        name: "My Real-Time Position",
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        configured: true
+      };
+      updateTarget(true);
+      reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+    },
+    err => {
+      $('gpsBtn').textContent = '🛰 MY GPS';
+      alert(`GPS Acquisition Error: ${err.message}`);
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+}
+
+// Save Current Target as Default Base in JARVIS Config
+async function saveCurrentAsBase() {
+  $('saveBaseBtn').textContent = 'SAVING…';
+  try {
+    const res = await fetch(`/api/save-location?lat=${target.lat}&lon=${target.lon}&name=${encodeURIComponent(target.name)}`);
+    const data = await res.json();
+    if (data.ok) {
+      playHudBeep(2200, 0.2);
+      $('saveBaseBtn').textContent = '✓ SAVED';
+      setTimeout(() => $('saveBaseBtn').textContent = '💾 SAVE AS BASE', 2500);
+    } else {
+      alert("Failed to save base: " + data.error);
+      $('saveBaseBtn').textContent = '💾 SAVE AS BASE';
+    }
+  } catch (e) {
+    alert("JARVIS API not responding: " + e.message);
+    $('saveBaseBtn').textContent = '💾 SAVE AS BASE';
+  }
+}
+
+// ── OPERATOR LIVE WEBCAM ACCESS ─────────────────────────────────────────────
+async function startOperatorCamera() {
+  try {
+    playHudBeep(1600, 0.12);
+    operatorStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+    const video = $('operatorVideo');
+    video.srcObject = operatorStream;
+    video.style.display = 'block';
+    video.className = `operator-video ${filters[activeFilterIdx]}`;
+    $('operatorOverlay').style.display = 'flex';
+    $('operatorPlaceholder').style.display = 'none';
+    $('toggleFilterBtn').style.display = 'inline-block';
+    $('snapshotBtn').style.display = 'inline-block';
+    $('stopCamBtn').style.display = 'inline-block';
+  } catch (err) {
+    alert("Camera Access Error: " + err.message + "\nPlease permit camera access in your browser/system settings.");
+  }
+}
+
+function stopOperatorCamera() {
+  if (operatorStream) {
+    operatorStream.getTracks().forEach(t => t.stop());
+    operatorStream = null;
+  }
+  $('operatorVideo').style.display = 'none';
+  $('operatorOverlay').style.display = 'none';
+  $('operatorPlaceholder').style.display = 'flex';
+  $('toggleFilterBtn').style.display = 'none';
+  $('snapshotBtn').style.display = 'none';
+  $('stopCamBtn').style.display = 'none';
+}
+
+function cycleFilter() {
+  activeFilterIdx = (activeFilterIdx + 1) % filters.length;
+  $('operatorVideo').className = `operator-video ${filters[activeFilterIdx]}`;
+  $('camFilterTag').textContent = `MODE: ${filterNames[activeFilterIdx]}`;
+  playHudBeep(1900, 0.08);
+}
+
+function captureSnapshot() {
+  const video = $('operatorVideo');
+  if (!video || !operatorStream) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth || 1280;
+  canvas.height = video.videoHeight || 720;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  // Timestamp overlay
+  ctx.fillStyle = '#00f0ff';
+  ctx.font = '18px monospace';
+  ctx.fillText(`J.A.R.V.I.S. GOD'S EYE // ${new Date().toISOString()}`, 24, 40);
+  const a = document.createElement('a');
+  a.download = `gods_eye_operator_${Date.now()}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+  playHudBeep(2400, 0.15);
+}
+
+// ── SURVEILLANCE & STREAM DISCOVERY ─────────────────────────────────────────
+function loadCameras() {
+  const status = $('camStatus');
+  const results = $('camResults');
+  const radius = +$('camRadius').value || 25;
+  status.textContent = `Scanning catalogue within ${radius} km of ${target.name}…`;
+
+  fetch(`https://api.openeye.cam/v1/catalog?near=${target.lat},${target.lon}&radius_km=${radius}&limit=16`)
+    .then(r => r.ok ? r.json() : [])
+    .then(data => {
+      const items = Array.isArray(data) ? data : (data.items || data.results || []);
+      window.currentCameras = items;
+      if (!items.length) {
+        results.innerHTML = `<div style="grid-column:1/-1; padding:12px; color:var(--muted); font-size:10px">No registered catalogue cameras within ${radius} km. Searching public livestreams…</div>`;
+        status.textContent = `No local catalogue cameras; livestreams and satellite surveillance active.`;
+      } else {
+        results.innerHTML = items.map((c, i) => {
+          const title = c.title || c.name || 'Public Camera';
+          const dist = Number.isFinite(c.distance_km) ? `<span class="camdistance">${c.distance_km.toFixed(1)} km away</span>` : '';
+          const preview = c.preview_url || c.thumbnail || '';
+          const img = preview 
+            ? `<img src="${esc(preview)}" onerror="this.style.display='none'" alt="Surveillance frame">`
+            : `<div style="height:70px; display:flex; align-items:center; justify-content:center; background:#020b14; border:1px solid var(--line); color:var(--cyan); font-size:9px">◉ SURVEILLANCE FEED</div>`;
+          return `
+            <div class="camcard">
+              ${img}
+              <b>${esc(title)}</b>
+              <small>${esc(c.city || c.country || target.name)}</small>
+              ${dist}
+              <button onclick="playCatalogueCam(${i})">OPEN STREAM</button>
+            </div>
+          `;
+        }).join('');
+        status.textContent = `${items.length} cameras detected within ${radius} km.`;
+      }
+    })
+    .catch(() => {
+      results.innerHTML = `<div style="grid-column:1/-1; padding:12px; color:var(--muted)">Catalogue sensor service offline. Livestream feeds active below.</div>`;
+    });
+}
+
+async function searchYoutubeLivestreams(query) {
+  const list = $('camResults');
+  const term = (query || target.name) + ' live camera stream webcam';
+  try {
+    const res = await fetch(`/api/youtube-search?q=${encodeURIComponent(term)}`);
+    const data = await res.json();
+    if (!data.ok || !data.results || !data.results.length) return;
+    window.currentYt = data.results;
+
+    const ytHtml = `
+      <div style="grid-column:1/-1; margin-top:8px; border-top:1px solid var(--line); padding-top:8px">
+        <b style="color:var(--cyan); font-size:10px">● LIVE HIGH-ALTITUDE & GROUND STREAMS FOR ${esc(target.name.toUpperCase())}:</b>
+        <div class="ytlist">
+          ${data.results.slice(0, 6).map((item, i) => `
+            <div class="ytresult">
+              <img src="${esc(item.thumbnail)}" alt="Stream thumbnail">
+              <div class="ytmeta">
+                <b>${esc(item.title)}</b>
+                <small>${esc(item.uploader)}</small>
+                <span class="ytbadge">● LIVE NOW</span>
+                <div class="ytbuttons">
+                  <button onclick="playYoutubeFeed('${esc(item.id)}', '${esc(item.title)}')">WATCH IN HUD ▶</button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    list.insertAdjacentHTML('beforeend', ytHtml);
+  } catch (e) {}
+}
+
+function playCatalogueCam(index) {
+  const c = (window.currentCameras || [])[index];
+  if (!c) return;
+  const url = c.live_url || c.stream_url || c.embed_url || c.url;
+  if (!url) {
+    alert("Direct video feed is restricted by provider. Open catalogue directly.");
+    return;
+  }
+  $('playerTitle').textContent = `FEED // ${c.title || 'SURVEILLANCE CAM'}`;
+  $('playStage').innerHTML = `<iframe src="${esc(url)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+  $('playerModal').style.display = 'flex';
+}
+
+function playYoutubeFeed(id, title) {
+  $('playerTitle').textContent = `LIVE SATELLITE // ${title}`;
+  $('playStage').innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+  $('playerModal').style.display = 'flex';
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ── INITIALIZATION PROTOCOL ────────────────────────────────────────────────
+async function initGodsEye() {
+  // Check URL params first
+  const params = new URLSearchParams(window.location.search);
+  const qLat = params.get('lat');
+  const qLon = params.get('lon');
+  const qName = params.get('name');
+
+  if (qLat && qLon) {
+    target = {
+      lat: parseFloat(qLat),
+      lon: parseFloat(qLon),
+      name: qName || `${qLat}, ${qLon}`,
+      configured: true
+    };
+    updateTarget(true);
+    return;
+  }
+
+  // Next: query backend /api/location to get configured settings or auto-detected IP
+  try {
+    const res = await fetch('/api/location');
+    const data = await res.json();
+    if (data.ok && data.lat !== null && data.lon !== null) {
+      target = {
+        lat: parseFloat(data.lat),
+        lon: parseFloat(data.lon),
+        name: data.name || "Operator Base",
+        configured: data.configured
+      };
+      updateTarget(true);
+      return;
+    }
+  } catch (e) {}
+
+  // Fallback: try browser geolocation
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        target = {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          name: "Current GPS Position",
+          configured: false
+        };
+        updateTarget(true);
+        reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+      },
+      () => {
+        // Final fallback if GPS denied
+        target = { lat: 20.0, lon: 0.0, name: "Global Earth", configured: false };
+        updateTarget(true);
+      },
+      { timeout: 4000 }
+    );
+  } else {
+    updateTarget(true);
+  }
+}
+
+// ── EVENT LISTENERS ────────────────────────────────────────────────────────
+$('goBtn').onclick = () => locatePlace();
+$('placeInput').onkeydown = e => { if (e.key === 'Enter') locatePlace(); };
+$('centerBaseBtn').onclick = () => updateTarget(true);
+$('resetViewBtn').onclick = () => {
+  target = { lat: 20.0, lon: 0.0, name: "Global Earth", configured: false };
+  globe.pointOfView({ lat: 20, lng: 0, altitude: 2.4 }, 1200);
+  updateTarget(true);
+};
+$('gpsBtn').onclick = acquireGpsLocation;
+$('saveBaseBtn').onclick = saveCurrentAsBase;
+$('camToggleTopBtn').onclick = () => {
+  if (operatorStream) stopOperatorCamera();
+  else startOperatorCamera();
+};
+$('startCamBtn').onclick = startOperatorCamera;
+$('stopCamBtn').onclick = stopOperatorCamera;
+$('toggleFilterBtn').onclick = cycleFilter;
+$('snapshotBtn').onclick = captureSnapshot;
+
+$('satMapBtn').onclick = () => setMapMode('SATELLITE');
+$('streetMapBtn').onclick = () => setMapMode('STREET');
+$('terrainMapBtn').onclick = () => setMapMode('TERRAIN');
+
+$('scanCamsBtn').onclick = loadCameras;
+$('camRadius').onchange = loadCameras;
+
+$('closePlayerBtn').onclick = () => {
+  $('playStage').innerHTML = '';
+  $('playerModal').style.display = 'none';
+};
+$('playerModal').onclick = e => {
+  if (e.target === $('playerModal')) $('closePlayerBtn').click();
+};
+
+// Clock update
+setInterval(() => {
+  const d = new Date();
+  $('footerClock').textContent = `TACTICAL TIME • ${d.toLocaleTimeString()} UTC+${-d.getTimezoneOffset()/60}`;
+  $('camClock').textContent = `${d.toTimeString().split(' ')[0]}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+}, 100);
+
+// Resize handler
+window.addEventListener('resize', () => {
+  globe.width(earthElem.clientWidth).height(earthElem.clientHeight);
+  if (hudMap) hudMap.invalidateSize();
+});
+
+// Run
+initGodsEye();
+setTimeout(() => globe.width(earthElem.clientWidth).height(earthElem.clientHeight), 300);
+</script>
+</body>
+</html>

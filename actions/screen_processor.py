@@ -15,11 +15,15 @@ from pathlib import Path
 
 import numpy as np
 
-try:
-    import cv2
-    _CV2 = True
-except ImportError:
-    _CV2 = False
+from core.lazyimport import LazyModule, installed
+
+# OpenCV is 224 ms and is only ever touched by the webcam path — see
+# core/lazyimport.py. Screen capture, which is what this action does on almost
+# every call, never reaches it. numpy above stays eager: main.py already
+# imports it for audio, so it is in memory before this file is read.
+_CV2 = installed("cv2")
+
+cv2 = LazyModule("cv2")
 
 try:
     import mss
@@ -62,9 +66,7 @@ def _save_config_key(key: str, value) -> None:
 
 
 def _get_os() -> str:
-    import platform
-    detected = "mac" if platform.system() == "Darwin" else ("linux" if platform.system() == "Linux" else "windows")
-    return _load_config().get("os_system", detected).lower()
+    return _load_config().get("os_system", "windows").lower()
 
 
 _IMG_MAX_W = 1280
@@ -123,11 +125,21 @@ def _probe_camera(index: int, backend: int, warmup: int = 5) -> bool:
         return False
     for _ in range(warmup):
         cap.read()
-    ret, frame = cap.read()
+    ret1, frame1 = cap.read()
+    ret2, frame2 = cap.read()
     cap.release()
-    if not ret or frame is None:
+    if not ret1 or frame1 is None:
         return False
-    return bool(np.mean(frame) > 8)
+    # Filter out completely pitch-black captures
+    if np.mean(frame1) <= 8:
+        return False
+    # Detect static virtual camera placeholders (e.g. OBS Virtual Camera inactive logo)
+    if ret2 and frame2 is not None:
+        diff = float(np.mean(np.abs(frame1.astype(np.float32) - frame2.astype(np.float32))))
+        if diff == 0.0:
+            print(f"[Vision] ⚠️  Camera index {index}: static placeholder detected (diff=0.0) — skipping virtual camera")
+            return False
+    return True
 
 
 def _detect_camera_index() -> int:
@@ -148,8 +160,12 @@ def _detect_camera_index() -> int:
 
 def _get_camera_index() -> int:
     cfg = _load_config()
+    backend = _cv2_backend()
     if "camera_index" in cfg:
-        return int(cfg["camera_index"])
+        idx = int(cfg["camera_index"])
+        if _probe_camera(idx, backend):
+            return idx
+        print(f"[Vision] ⚠️  Configured camera index {idx} failed probe. Auto-detecting...")
     return _detect_camera_index()
 
 
@@ -162,7 +178,11 @@ def _capture_camera() -> tuple[bytes, str]:
     cap     = cv2.VideoCapture(index, backend)
 
     if not cap.isOpened():
-        raise RuntimeError(f"Camera index {index} could not be opened.")
+        print(f"[Vision] ⚠️  Camera {index} failed to open. Re-detecting...")
+        index = _detect_camera_index()
+        cap = cv2.VideoCapture(index, backend)
+        if not cap.isOpened():
+            raise RuntimeError(f"Camera index {index} could not be opened.")
 
     for _ in range(10):
         cap.read()

@@ -23,7 +23,7 @@ JARVIS (Mark LIV / Mark LV) is a native real-time desktop AI assistant and futur
 \---
 **## Project Structure**
 \- \`main.py\` — Application entry point, \`JarvisLive\` controller, Gemini Live session management, audio loops, tool execution orchestration.
-\- \`ui.py\` — Complete PyQt6 user interface, \`MainWindow\`, \`HudCanvas\` (reactor core / waveform / holographic avatar), interactive panels, settings, overlays, theme system.
+\- \`ui.py\` — Complete PyQt6 user interface, \`MainWindow\`, \`HudCanvas\` (reactor core / waveform / holographic avatar), interactive panels, settings, overlays, theme system. Includes \`JarvisAuthOverlay\` (futuristic password access lock screen with 5 states: LOCKED, AUTHENTICATING, SUCCESS, FAILED, TIMEOUT, masked password entry, and Daniel voiceover).
 \- \`core/\` — Core subsystems:
 \- \`action_loader.py\` — Auto-discovery and registration for built-in action modules (\`actions/\*.py\`).
 \- \`plugin_loader.py\` — Auto-discovery, validation, isolation, and registry for drop-in plugins (\`plugins/\*.py\`).
@@ -55,7 +55,7 @@ JARVIS (Mark LIV / Mark LV) is a native real-time desktop AI assistant and futur
 \- \`\_template.py\` — Reference blueprint for new plugins.
 \- \`memory/\` — State and configuration management:
 \- \`memory_manager.py\` — Long-term semantic profile storage (\`long_term.json\`), recall ranking, and prompt formatting.
-\- \`config_manager.py\` — Persistent user configuration read/write (\`config/api_keys.json\`).
+\- \`config_manager.py\` — Persistent user configuration read/write (\`config/api_keys.json\`), including PBKDF2-HMAC-SHA256 salted password hashing and verification.
 \- \`dashboard/\` — Remote control web dashboard:
 \- \`server.py\` — FastAPI application providing REST and WebSocket channels for mobile pairing and control.
 \- \`static/\` — HTML/JS frontend assets for the mobile interface.

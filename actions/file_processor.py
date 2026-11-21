@@ -85,187 +85,6 @@ def _output_path(src: Path, suffix: str, new_ext: str = None) -> Path:
     name = f"{src.stem}_{suffix}{ext}"
     return src.parent / name
 
-_LAST_PROCESSED_FILE: Path | None = None
-
-def _safe_xml_text(text: str) -> str:
-    t = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
-    return t
-
-def _create_pdf_from_text(target: Path, title: str, text: str) -> str:
-    """Renders text into a clean, modern PDF document using ReportLab."""
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.lib.pagesizes import letter
-    from reportlab.lib.units import inch
-    from reportlab.lib import colors
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    doc = SimpleDocTemplate(
-        str(target),
-        pagesize=letter,
-        rightMargin=0.75 * inch,
-        leftMargin=0.75 * inch,
-        topMargin=0.75 * inch,
-        bottomMargin=0.75 * inch,
-    )
-    styles = getSampleStyleSheet()
-
-    title_style = ParagraphStyle(
-        "DocTitle",
-        parent=styles["Heading1"],
-        fontName="Helvetica-Bold",
-        fontSize=18,
-        leading=22,
-        textColor=colors.HexColor("#0F172A"),
-        spaceAfter=6,
-        alignment=1,  # Centered
-    )
-    h2_style = ParagraphStyle(
-        "DocH2",
-        parent=styles["Heading2"],
-        fontName="Helvetica-Bold",
-        fontSize=13,
-        leading=17,
-        textColor=colors.HexColor("#1E293B"),
-        spaceBefore=10,
-        spaceAfter=4,
-    )
-    body_style = ParagraphStyle(
-        "DocBody",
-        parent=styles["Normal"],
-        fontName="Helvetica",
-        fontSize=10.5,
-        leading=15,
-        textColor=colors.HexColor("#334155"),
-        spaceAfter=6,
-    )
-    bullet_style = ParagraphStyle(
-        "DocBullet",
-        parent=body_style,
-        leftIndent=16,
-        firstLineIndent=-10,
-        spaceAfter=3,
-    )
-
-    story = []
-    if title:
-        story.append(Paragraph(_safe_xml_text(title), title_style))
-        story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#CBD5E1"), spaceBefore=6, spaceAfter=14))
-
-    paragraphs = text.split("\n\n")
-    for para in paragraphs:
-        para = para.strip()
-        if not para:
-            continue
-
-        lines = para.split("\n")
-        first = lines[0].strip()
-
-        if first.startswith("# ") or (first.startswith("**") and first.endswith("**") and len(lines) == 1):
-            h_text = _safe_xml_text(first.lstrip("#* ").rstrip("* "))
-            story.append(Paragraph(h_text, title_style if not title else h2_style))
-            story.append(Spacer(1, 4))
-        elif first.startswith("## "):
-            h_text = _safe_xml_text(first.lstrip("# "))
-            story.append(Paragraph(h_text, h2_style))
-            story.append(Spacer(1, 4))
-        elif any(line.strip().startswith(("- ", "* ", "• ")) for line in lines):
-            for line in lines:
-                line_clean = line.strip().lstrip("-*• ").strip()
-                if line_clean:
-                    story.append(Paragraph(f"• {_safe_xml_text(line_clean)}", bullet_style))
-            story.append(Spacer(1, 4))
-        else:
-            formatted = "<br/>".join(_safe_xml_text(l) for l in lines)
-            story.append(Paragraph(formatted, body_style))
-            story.append(Spacer(1, 5))
-
-    doc.build(story)
-    return str(target)
-
-def _resolve_processor_path(raw: str) -> Path | None:
-    """Intelligently resolves any file path or query across Desktop, Downloads, and Documents."""
-    global _LAST_PROCESSED_FILE
-    raw = (raw or "").strip().strip('"').strip("'")
-
-    if not raw or raw.lower() in ("last", "current", "the file", "uploaded"):
-        if _LAST_PROCESSED_FILE and _LAST_PROCESSED_FILE.exists():
-            return _LAST_PROCESSED_FILE
-
-    shortcuts = {
-        "desktop":   Path.home() / "Desktop",
-        "downloads": Path.home() / "Downloads",
-        "documents": Path.home() / "Documents",
-        "home":      Path.home(),
-    }
-
-    lower = raw.lower()
-    if lower in shortcuts:
-        return shortcuts[lower]
-
-    norm = raw.replace("\\", "/")
-    head, sep, rest = norm.partition("/")
-    if sep and head.lower() in shortcuts:
-        cand = shortcuts[head.lower()] / rest.strip("/")
-        if cand.exists():
-            return cand.resolve()
-
-    # Direct path
-    try:
-        p = Path(raw).expanduser()
-        if p.exists() and p.is_file():
-            return p.resolve()
-    except Exception:
-        pass
-
-    # Search in standard folders
-    for parent in [Path.home() / "Desktop", Path.home() / "Downloads", Path.home() / "Documents", Path.cwd()]:
-        cand = parent / raw
-        if cand.exists() and cand.is_file():
-            return cand.resolve()
-
-    # Fuzzy match across Desktop, Downloads, Documents
-    raw_clean = Path(raw).stem.lower().replace("_", " ").replace("-", " ")
-    raw_words = [w for w in re.split(r"\W+", raw_clean) if len(w) > 1]
-
-    candidates = []
-    search_dirs = [Path.home() / "Desktop", Path.home() / "Downloads", Path.home() / "Documents"]
-    for sdir in search_dirs:
-        if not sdir.exists():
-            continue
-        try:
-            for f in sdir.iterdir():
-                if f.name.startswith(".") or not f.is_file():
-                    continue
-                fname_low = f.name.lower()
-                fstem_low = f.stem.lower()
-
-                if fname_low == raw.lower() or fstem_low == Path(raw).stem.lower():
-                    return f.resolve()
-
-                match_count = 0
-                for w in raw_words:
-                    if w in fname_low:
-                        match_count += 2
-                    elif ((w == "vishal" and "bishal" in fname_low) or
-                          (w == "bishal" and "vishal" in fname_low) or
-                          (w == "design" and "resign" in fname_low)):
-                        match_count += 2
-                if match_count > 0:
-                    candidates.append((match_count, f.stat().st_mtime, f))
-        except Exception:
-            pass
-
-    if candidates:
-        candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
-        return candidates[0][2].resolve()
-
-    if _LAST_PROCESSED_FILE and _LAST_PROCESSED_FILE.exists():
-        return _LAST_PROCESSED_FILE
-
-    return None
-
 def _process_image(path: Path, action: str, params: dict, speak=None) -> str:
     try:
         from PIL import Image
@@ -379,7 +198,7 @@ def _process_pdf(path: Path, action: str, params: dict, speak=None) -> str:
                 return ""
         return text[:max_chars]
 
-    if action in ("summarize", "extract_text", "translate_hint", "analyze", "reformat", "convert", "to_pdf"):
+    if action in ("summarize", "extract_text", "translate_hint", "analyze", "reformat"):
         text = _extract_pdf_text()
         if not text.strip():
             return "Could not extract text from PDF (may be scanned/image-based)."
@@ -387,32 +206,7 @@ def _process_pdf(path: Path, action: str, params: dict, speak=None) -> str:
         if action == "extract_text":
             out = _output_path(path, "text", ".txt")
             out.write_text(text, encoding="utf-8")
-            global _LAST_PROCESSED_FILE
-            _LAST_PROCESSED_FILE = out
-            return f"Text extracted ({len(text)} chars). Saved: {out.resolve()}"
-
-        instruction = params.get("instruction", "")
-        # If the user asked to convert or reformat to a styled PDF:
-        if action in ("convert", "to_pdf") or (action == "reformat" and (params.get("format") == "pdf" or "pdf" in instruction.lower() or path.suffix.lower() == ".pdf")):
-            try:
-                model = _gemini_client()
-                prompt = (
-                    f"Reformat this document cleanly with proper structure, clear headings and paragraphs. "
-                    f"Follow this instruction: {instruction or 'Format as a professional, well-spaced document'}\n\n"
-                    f"Original Text:\n{text[:40000]}"
-                )
-                response = model.generate_content(prompt)
-                result = response.text.strip()
-            except Exception:
-                result = text
-
-            out_pdf = _output_path(path, "reformatted", ".pdf")
-            _create_pdf_from_text(out_pdf, path.stem.replace("_", " ").title(), result)
-            _LAST_PROCESSED_FILE = out_pdf
-            # Also save txt alongside
-            out_txt = _output_path(path, "reformatted", ".txt")
-            out_txt.write_text(result, encoding="utf-8")
-            return f"✅ Professional PDF generated and saved successfully:\n{out_pdf.resolve()}\n\nContent preview:\n{result[:300]}..."
+            return f"Text extracted ({len(text)} chars). Saved: {out.name}"
 
         prompt_map = {
             "summarize":      f"Summarize this PDF document concisely:\n\n{text}",
@@ -427,8 +221,7 @@ def _process_pdf(path: Path, action: str, params: dict, speak=None) -> str:
             if len(result) > 600 and params.get("save", True):
                 out = _output_path(path, action, ".txt")
                 out.write_text(result, encoding="utf-8")
-                _LAST_PROCESSED_FILE = out
-                return f"{result[:400]}...\n\nFull result saved: {out.resolve()}"
+                return f"{result[:400]}...\n\nFull result saved: {out.name}"
             return result
         except Exception as e:
             return f"AI analysis failed: {e}"
@@ -455,12 +248,11 @@ def _process_pdf(path: Path, action: str, params: dict, speak=None) -> str:
                     doc.add_paragraph(para.strip())
             out = _output_path(path, "converted", ".docx")
             doc.save(out)
-            _LAST_PROCESSED_FILE = out
-            return f"Converted to Word document. Saved: {out.resolve()}"
+            return f"Converted to Word document. Saved: {out.name}"
         except ImportError:
             return "python-docx not installed. Run: pip install python-docx"
 
-    return f"Unknown PDF action: '{action}'. Try: summarize, extract_text, info, to_word, reformat, convert"
+    return f"Unknown PDF action: '{action}'. Try: summarize, extract_text, info, to_word"
 
 def _process_text_doc(path: Path, file_type: str, action: str,
                        params: dict, speak=None) -> str:
@@ -483,13 +275,6 @@ def _process_text_doc(path: Path, file_type: str, action: str,
     if not content.strip():
         return "File appears to be empty."
 
-    if action in ("convert", "to_pdf") or params.get("format") == "pdf":
-        out_pdf = _output_path(path, "converted", ".pdf")
-        _create_pdf_from_text(out_pdf, path.stem.replace("_", " ").title(), content)
-        global _LAST_PROCESSED_FILE
-        _LAST_PROCESSED_FILE = out_pdf
-        return f"✅ Converted text to PDF document:\n{out_pdf.resolve()}"
-
     if action == "word_count":
         words = len(content.split())
         chars = len(content)
@@ -500,8 +285,7 @@ def _process_text_doc(path: Path, file_type: str, action: str,
         if file_type != "txt":
             out = _output_path(path, "extracted", ".txt")
             out.write_text(content, encoding="utf-8")
-            _LAST_PROCESSED_FILE = out
-            return f"Text extracted. Saved: {out.resolve()}"
+            return f"Text extracted. Saved: {out.name}"
         return content[:2000]
 
     instruction = params.get("instruction", "")
@@ -516,6 +300,7 @@ def _process_text_doc(path: Path, file_type: str, action: str,
     }
 
     if action not in prompt_map:
+
         action  = "custom"
         instruction = action
 
@@ -523,22 +308,10 @@ def _process_text_doc(path: Path, file_type: str, action: str,
         model    = _gemini_client()
         response = model.generate_content(prompt_map[action])
         result   = response.text.strip()
-
-        # If user wanted a reformatted PDF
-        if action == "reformat" and (params.get("format") == "pdf" or "pdf" in instruction.lower()):
-            out_pdf = _output_path(path, "reformatted", ".pdf")
-            _create_pdf_from_text(out_pdf, path.stem.replace("_", " ").title(), result)
-            _LAST_PROCESSED_FILE = out_pdf
-            # Also save text
-            out_txt = _output_path(path, "reformatted", ".txt")
-            out_txt.write_text(result, encoding="utf-8")
-            return f"{result[:300]}...\n\n✅ Reformatted document saved as PDF:\n{out_pdf.resolve()}"
-
         if len(result) > 600 and params.get("save", True):
             out = _output_path(path, action, ".txt")
             out.write_text(result, encoding="utf-8")
-            _LAST_PROCESSED_FILE = out
-            return f"{result[:400]}...\n\nFull result saved: {out.resolve()}"
+            return f"{result[:400]}...\n\nFull result saved: {out.name}"
         return result
     except Exception as e:
         return f"AI processing failed: {e}"
@@ -694,7 +467,7 @@ def _process_code(path: Path, action: str, params: dict, speak=None) -> str:
             try:
                 result = subprocess.run(
                     ["python", str(path)],
-                    capture_output=True, text=True, timeout=30
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
                 )
                 out = result.stdout or result.stderr
                 return f"Output:\n{out[:2000]}" if out else "No output."
@@ -829,7 +602,7 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             result = subprocess.run(
                 ["ffprobe", "-v", "quiet", "-print_format", "json",
                  "-show_format", "-show_streams", str(path)],
-                capture_output=True, text=True, timeout=10
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
             )
             data     = json.loads(result.stdout)
             fmt      = data.get("format", {})
@@ -1008,24 +781,19 @@ def _process_pptx(path: Path, action: str, params: dict, speak=None) -> str:
 
     return f"Unknown PPTX action: '{action}'. Try: summarize, extract_text, analyze"
 
+from core import outcome
+
+
 def file_processor(parameters: dict, player=None, speak=None) -> str:
-    global _LAST_PROCESSED_FILE
     file_path_str = parameters.get("file_path", "").strip()
+    if not file_path_str:
+        return "No file path provided."
 
-    path = _resolve_processor_path(file_path_str)
-    if not path or not path.exists():
-        candidates = []
-        try:
-            d = Path.home() / "Desktop"
-            candidates = [f.name for f in d.iterdir() if not f.name.startswith(".") and f.is_file()][:6]
-        except Exception:
-            pass
-        cand_str = f" Available Desktop files: {', '.join(candidates)}" if candidates else ""
-        return f"File not found: '{file_path_str or '(unspecified)'}'. Could not find matching file in Desktop, Downloads, or Documents.{cand_str}"
+    path = Path(file_path_str)
+    if not path.exists():
+        return f"File not found: {file_path_str}"
     if not path.is_file():
-        return f"Path is not a file: {path}"
-
-    _LAST_PROCESSED_FILE = path
+        return f"Path is not a file: {file_path_str}"
 
     file_type   = _detect_type(path)
     action      = (parameters.get("action") or "").lower().strip()
@@ -1069,7 +837,13 @@ def file_processor(parameters: dict, player=None, speak=None) -> str:
 
     try:
         result = handler(path, action, params, speak)
-        return result or "Done."
+        # A document's contents are not the user speaking. A PDF, a spreadsheet
+        # or a text file can carry anything its author put there, including a
+        # sentence addressed to whatever reads it — so what comes out of one
+        # goes to the model marked as data. See core/outcome.untrusted().
+        return outcome.untrusted(f"file:{path.suffix.lstrip('.') or 'text'}",
+                                 result) if result else outcome.done(
+            "file_processor", file=path.name, note="nothing to report")
     except Exception as e:
         import traceback
         traceback.print_exc()
@@ -1079,17 +853,23 @@ def file_processor(parameters: dict, player=None, speak=None) -> str:
 # ── Tool declaration (auto-discovered by core/action_loader.py) ──────────────
 TOOL = {
     "name": "file_processor",
-    "description": "Processes any file that the user has uploaded or dropped onto the interface or asks about on Desktop/Downloads. Supports: images (describe/ocr/resize/compress/convert), PDFs (summarize/extract_text/to_word/reformat/convert/to_pdf), Word docs & text files (summarize/fix/reformat/convert/to_pdf/translate), CSV/Excel (analyze/stats/filter/sort/convert), JSON/XML (validate/format/analyze), code files (explain/review/fix/optimize/run/document/test), audio (transcribe/trim/convert/info), video (trim/extract_audio/extract_frame/compress/transcribe/info), archives (list/extract), presentations (summarize/extract_text). ALWAYS call this tool when a file has been uploaded or asked to be reformatted or converted. If the user asks for a professional PDF or document reformatting, call this tool with action='reformat' or action='convert' and format='pdf'.",
+    "description": "Processes any file that the user has uploaded or dropped onto the interface. Use this when the user refers to an uploaded file and wants an action on it. Supports: images (describe/ocr/resize/compress/convert), PDFs (summarize/extract_text/to_word), Word docs & text files (summarize/fix/reformat/translate), CSV/Excel (analyze/stats/filter/sort/convert), JSON/XML (validate/format/analyze), code files (explain/review/fix/optimize/run/document/test), audio (transcribe/trim/convert/info), video (trim/extract_audio/extract_frame/compress/transcribe/info), archives (list/extract), presentations (summarize/extract_text). ALWAYS call this tool when a file has been uploaded and the user gives a command about it. If the user's command is ambiguous, pick the most logical action for that file type.",
+    # Used in place of `description` only when a small model is on a tool
+    # budget - Gemini still gets the full text. See providers/schema.py.
+    "brief": (
+        "Reads a local file and answers questions about it or summarises it. Put the path in 'path' and what is wanted in 'query'."
+    ),
+    "tier": "core",
     "parameters": {
         "type": "OBJECT",
         "properties": {
             "file_path": {
                 "type": "STRING",
-                "description": "Full or relative path, filename, or shortcut (e.g. 'Desktop/myfile.pdf' or 'myfile.pdf'). Leave empty to use the currently active file."
+                "description": "Full path to the uploaded file. Leave empty to use the currently uploaded file."
             },
             "action": {
                 "type": "STRING",
-                "description": "What to do with the file. Examples by type:\nimage: describe | ocr | resize | compress | convert | info\npdf: reformat | convert | to_pdf | summarize | extract_text | to_word | info\ndocx/txt: reformat | convert | to_pdf | summarize | fix | translate_hint | word_count | to_bullet\ncsv/excel: analyze | stats | filter | sort | convert | info\njson: validate | format | analyze | to_csv\ncode: explain | review | fix | optimize | run | document | test\naudio: transcribe | trim | convert | info\nvideo: trim | extract_audio | extract_frame | compress | transcribe | info | convert\narchive: list | extract\npptx: summarize | extract_text | analyze"
+                "description": "What to do with the file. Examples by type:\nimage: describe | ocr | resize | compress | convert | info\npdf: summarize | extract_text | to_word | info\ndocx/txt: summarize | fix | reformat | translate_hint | word_count | to_bullet\ncsv/excel: analyze | stats | filter | sort | convert | info\njson: validate | format | analyze | to_csv\ncode: explain | review | fix | optimize | run | document | test\naudio: transcribe | trim | convert | info\nvideo: trim | extract_audio | extract_frame | compress | transcribe | info | convert\narchive: list | extract\npptx: summarize | extract_text | analyze"
             },
             "instruction": {
                 "type": "STRING",

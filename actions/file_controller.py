@@ -1,6 +1,5 @@
 import os
 import shutil
-import subprocess
 import platform
 from pathlib import Path
 from datetime import datetime
@@ -87,22 +86,7 @@ def _restore_from_trash(original: Path) -> str:
                         return f"'{original.name}' restored from the Recycle Bin."
         except Exception as e:
             print(f"[file] Recycle Bin restore failed: {e}")
-        return (f"'{original.name}' is in the Recycle Bin — I could not pull it back "
-                f"automatically, but it is there and can be restored by hand.")
-
-    if _OS == "Darwin":
-        try:
-            trash_path = Path.home() / ".Trash" / original.name
-            if trash_path.exists():
-                original.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(trash_path), str(original))
-                return f"'{original.name}' restored from the Trash."
-        except Exception as e:
-            print(f"[file] macOS Trash restore failed: {e}")
-        return (f"'{original.name}' is in the Trash — I could not pull it back "
-                f"automatically, but it is there and can be restored by hand.")
-
-    return (f"'{original.name}' is in the Trash — I could not pull it back "
+    return (f"'{original.name}' is in the Recycle Bin — I could not pull it back "
             f"automatically, but it is there and can be restored by hand.")
 
 
@@ -190,18 +174,7 @@ def _resolve_path(raw: str) -> Path:
         rest = rest.strip("/")
         return shortcuts[head.lower()] / rest if rest else shortcuts[head.lower()]
 
-    res = Path(raw).expanduser()
-    if res.exists():
-        return res
-
-    # Check common user folders if relative path does not exist in CWD
-    if not raw.startswith("/") and not raw.startswith("~"):
-        for parent in (_get_desktop(), _get_downloads(), _get_documents()):
-            cand = parent / raw
-            if cand.exists():
-                return cand
-
-    return res
+    return Path(raw).expanduser()
 
 def _format_size(b: int) -> str:
     for unit in ["B", "KB", "MB", "GB", "TB"]:
@@ -253,98 +226,10 @@ def list_files(path: str = "desktop", show_hidden: bool = False) -> str:
         return f"Error listing files: {e}"
 
 
-def create_pdf(path: str, name: str = "", content: str = "", title: str = "") -> str:
-    """Create a clean, professionally styled PDF document using ReportLab."""
-    try:
-        base = _resolve_path(path)
-        target = (base / name) if name else base
-        if not target.name.lower().endswith(".pdf"):
-            target = target.with_suffix(".pdf")
-        if not _is_safe_path(target):
-            return f"Access denied: {target}"
-        target.parent.mkdir(parents=True, exist_ok=True)
-
-        from reportlab.lib.pagesizes import letter
-        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
-        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-        from reportlab.lib.units import inch
-        from reportlab.lib.colors import HexColor
-
-        doc = SimpleDocTemplate(
-            str(target),
-            pagesize=letter,
-            rightMargin=0.75 * inch,
-            leftMargin=0.75 * inch,
-            topMargin=0.75 * inch,
-            bottomMargin=0.75 * inch,
-        )
-        styles = getSampleStyleSheet()
-
-        title_style = ParagraphStyle(
-            "PDFTitle",
-            parent=styles["Heading1"],
-            fontSize=18,
-            leading=22,
-            textColor=HexColor("#1A202C"),
-            spaceAfter=14,
-        )
-        body_style = ParagraphStyle(
-            "PDFBody",
-            parent=styles["Normal"],
-            fontSize=10.5,
-            leading=15,
-            textColor=HexColor("#2D3748"),
-            spaceAfter=8,
-        )
-
-        story = []
-        doc_title = title or target.stem.replace("_", " ").replace("-", " ").title()
-        story.append(Paragraph(doc_title, title_style))
-        story.append(Spacer(1, 0.15 * inch))
-
-        paragraphs = content.split("\n\n") if "\n\n" in content else content.split("\n")
-        for para in paragraphs:
-            para = para.strip()
-            if not para:
-                continue
-            clean_para = (
-                para.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace('"', "&quot;")
-                .replace("\n", "<br/>")
-            )
-            story.append(Paragraph(clean_para, body_style))
-            story.append(Spacer(1, 0.08 * inch))
-
-        doc.build(story)
-        if target.exists() and target.stat().st_size > 0:
-            push_undo(f"created PDF {target.name}", _undo_create(target))
-            return f"PDF created successfully: {target.resolve()} ({target.stat().st_size:,} bytes)"
-        return f"Failed to create PDF at {target}"
-    except Exception as e:
-        return f"Could not create PDF: {e}"
-
-
-def convert_to_pdf(source_path: str, target_path: str = "") -> str:
-    """Convert an existing text or markdown document to PDF."""
-    try:
-        src = _resolve_path(source_path)
-        if not src.exists() or not src.is_file():
-            return f"Source file not found: {source_path}"
-        content = src.read_text(encoding="utf-8", errors="ignore")
-        tgt = _resolve_path(target_path) if target_path else src.with_suffix(".pdf")
-        return create_pdf(str(tgt.parent), name=tgt.name, content=content, title=src.stem.replace("_", " ").title())
-    except Exception as e:
-        return f"Could not convert to PDF: {e}"
-
-
 def create_file(path: str, name: str = "", content: str = "") -> str:
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
-        if target.name.lower().endswith(".pdf"):
-            return create_pdf(path, name=name, content=content)
         if not _is_safe_path(target):
             return f"Access denied: {target}"
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -772,20 +657,14 @@ def file_controller(
     name   = params.get("name", "")
 
     if player:
-        player.write_log(f"[file] {action} {name or path}")
+        print(f"[File] {action} {name or path}")  # terminal, not the HUD
 
     try:
         if action == "list":
             return list_files(path)
 
-        elif action in ("create_file", "create"):
+        elif action == "create_file":
             return create_file(path, name=name, content=params.get("content", ""))
-
-        elif action in ("create_pdf", "pdf", "generate_pdf"):
-            return create_pdf(path, name=name, content=params.get("content", ""), title=params.get("title", ""))
-
-        elif action in ("convert_to_pdf", "to_pdf"):
-            return convert_to_pdf(path or name, target_path=params.get("destination", ""))
 
         elif action == "create_folder":
             return create_folder(path, name=name)
@@ -835,32 +714,6 @@ def file_controller(
         elif action == "info":
             return get_file_info(path, name=name)
 
-        elif action in ("open", "preview", "view", "show"):
-            target_str = path or name or ""
-            if not target_str:
-                cam_dir = Path.home() / "Pictures" / "JarvisCamera"
-                if cam_dir.exists():
-                    imgs = sorted(cam_dir.glob("*.*"), key=os.path.getmtime, reverse=True)
-                    if imgs:
-                        target_str = str(imgs[0])
-            if not target_str:
-                return "No file provided to open."
-
-            target_path = Path(target_str).expanduser()
-            if not target_path.is_absolute():
-                target_path = (_resolve_path(path) / name) if name else _resolve_path(path)
-            
-            if not target_path.exists():
-                return f"File does not exist: {target_str}"
-
-            if _OS == "Darwin":
-                subprocess.run(["open", str(target_path)], check=True)
-            elif _OS == "Windows":
-                os.startfile(str(target_path))
-            else:
-                subprocess.run(["xdg-open", str(target_path)], check=True)
-            return f"Opened {target_path.name} on screen."
-
         else:
             return f"Unknown action: '{action}'"
 
@@ -877,7 +730,7 @@ TOOL = {
         "properties": {
             "action": {
                 "type": "STRING",
-                "description": "open | preview | list | create_file | create_pdf | convert_to_pdf | create_folder | delete | move | copy | rename | read | write | find | largest | disk_usage | organize_desktop | info"
+                "description": "list | create_file | create_folder | delete | move | copy | rename | read | write | find | largest | disk_usage | organize_desktop | info"
             },
             "path": {
                 "type": "STRING",

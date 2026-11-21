@@ -118,6 +118,9 @@ def _is_valid_youtube_url(url: str) -> bool:
 
 def _ask_for_url(prompt_text: str = "YouTube video URL:") -> str | None:
     try:
+        import threading
+        if threading.current_thread() is not threading.main_thread():
+            return None
         import tkinter as tk
         from tkinter import simpledialog
 
@@ -312,7 +315,9 @@ def _handle_summarize(parameters: dict, player, speak) -> str:
     if not _TRANSCRIPT_OK:
         return "youtube-transcript-api is not installed. Run: pip install youtube-transcript-api"
 
-    url = _ask_for_url("Please paste the YouTube video URL:")
+    url = (parameters.get("url") or parameters.get("video_url") or parameters.get("source") or "").strip()
+    if not url:
+        url = _ask_for_url("Please paste the YouTube video URL:")
     if not url:
         return "No URL provided, sir. Summary cancelled."
     if not _is_valid_youtube_url(url):

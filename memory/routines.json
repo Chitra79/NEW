@@ -1,0 +1,144 @@
+{
+ "version": 1,
+ "quiet_hours": "",
+ "routines": [
+  {
+   "id": "r5e9d39",
+   "name": "Opening briefing",
+   "kind": "builtin",
+   "builtin": "briefing",
+   "text": "",
+   "trigger": {
+    "type": "startup"
+   },
+   "options": {
+    "news": true,
+    "news_topic": "top world news today",
+    "extra": ""
+   },
+   "deliver": "voice",
+   "agent": "general",
+   "minutes": 10,
+   "quiet": false,
+   "system": true,
+   "enabled": false,
+   "source": "",
+   "created": 1794459674.678018,
+   "next_ts": 0.0,
+   "last_run": 1795147108.4926898,
+   "runs": 9,
+   "last_result": "ran"
+  },
+  {
+   "id": "r964f3b",
+   "name": "Check-in",
+   "kind": "builtin",
+   "builtin": "checkin",
+   "text": "",
+   "trigger": {
+    "type": "idle",
+    "minutes": 15,
+    "cooldown": 20
+   },
+   "options": {
+    "focuses": [
+     "The user's active projects or goals, if any are stored: ask how something is going, or offer a relevant tip.",
+     "The time of day and the user's wellbeing: a warm check-in, a reminder to take a break, or something timely.",
+     "Something genuinely interesting or useful — a fact, a suggestion, or a question based on what you know about this person."
+    ]
+   },
+   "deliver": "voice",
+   "agent": "general",
+   "minutes": 10,
+   "quiet": true,
+   "system": true,
+   "enabled": true,
+   "source": "",
+   "created": 1794459674.6789749,
+   "next_ts": 0.0,
+   "last_run": 1795169323.529406,
+   "runs": 7,
+   "last_result": "ran"
+  },
+  {
+   "id": "r393865",
+   "name": "News watch",
+   "kind": "builtin",
+   "builtin": "news_watch",
+   "text": "",
+   "trigger": {
+    "type": "time",
+    "rule": {
+     "type": "interval",
+     "minutes": 30,
+     "start": "00:00",
+     "end": "23:59"
+    }
+   },
+   "options": {},
+   "deliver": "voice",
+   "agent": "general",
+   "minutes": 10,
+   "quiet": true,
+   "system": true,
+   "enabled": true,
+   "source": "",
+   "created": 1794459674.679903,
+   "next_ts": 1795274100.0,
+   "last_run": 1795272304.6103108,
+   "runs": 13,
+   "last_result": "ran"
+  },
+  {
+   "id": "r85feeb",
+   "name": "The short video creation you requested has finished.",
+   "kind": "say",
+   "builtin": "",
+   "text": "The short video creation you requested has finished.",
+   "trigger": {
+    "type": "idle",
+    "minutes": 15,
+    "cooldown": 20
+   },
+   "options": {},
+   "deliver": "voice",
+   "agent": "general",
+   "minutes": 10,
+   "quiet": true,
+   "system": false,
+   "enabled": true,
+   "source": "",
+   "created": 1795156723.000226,
+   "next_ts": 0.0,
+   "last_run": 1795169323.549213,
+   "runs": 3,
+   "last_result": "ran"
+  },
+  {
+   "id": "re132b1",
+   "name": "The Short you requested from YouTube is finished.",
+   "kind": "say",
+   "builtin": "",
+   "text": "The Short you requested from YouTube is finished.",
+   "trigger": {
+    "type": "idle",
+    "minutes": 15,
+    "cooldown": 20
+   },
+   "options": {},
+   "deliver": "voice",
+   "agent": "general",
+   "minutes": 10,
+   "quiet": true,
+   "system": false,
+   "enabled": true,
+   "source": "",
+   "created": 1795166135.672178,
+   "next_ts": 0.0,
+   "last_run": 1795169323.579524,
+   "runs": 2,
+   "last_result": "ran"
+  }
+ ],
+ "seeded": true
+}

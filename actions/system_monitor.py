@@ -70,9 +70,14 @@ def _nvml_gpu() -> float:
 
 
 def _get_gpu_usage() -> float:
+    if sys.platform == "darwin":
+        return -1.0
     # pynvml — subprocess-free, works everywhere if installed
     try:
-        import pynvml  # type: ignore
+        import warnings
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=FutureWarning)
+            import pynvml  # type: ignore
         pynvml.nvmlInit()
         h = pynvml.nvmlDeviceGetHandleByIndex(0)
         return float(pynvml.nvmlDeviceGetUtilizationRates(h).gpu)
