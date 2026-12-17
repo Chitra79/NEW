@@ -3,7 +3,7 @@
  "quiet_hours": "",
  "routines": [
   {
-   "id": "r5e9d39",
+   "id": "ra62af9",
    "name": "Opening briefing",
    "kind": "builtin",
    "builtin": "briefing",
@@ -21,16 +21,16 @@
    "minutes": 10,
    "quiet": false,
    "system": true,
-   "enabled": false,
+   "enabled": true,
    "source": "",
-   "created": 1794459674.678018,
+   "created": 1796993913.583317,
    "next_ts": 0.0,
-   "last_run": 1795147108.4926898,
-   "runs": 9,
+   "last_run": 1797484905.316549,
+   "runs": 4,
    "last_result": "ran"
   },
   {
-   "id": "r964f3b",
+   "id": "re7f084",
    "name": "Check-in",
    "kind": "builtin",
    "builtin": "checkin",
@@ -54,14 +54,14 @@
    "system": true,
    "enabled": true,
    "source": "",
-   "created": 1794459674.6789749,
+   "created": 1796993913.583717,
    "next_ts": 0.0,
-   "last_run": 1795169323.529406,
-   "runs": 7,
-   "last_result": "ran"
+   "last_run": 0.0,
+   "runs": 0,
+   "last_result": ""
   },
   {
-   "id": "r393865",
+   "id": "r8f5627",
    "name": "News watch",
    "kind": "builtin",
    "builtin": "news_watch",
@@ -83,61 +83,11 @@
    "system": true,
    "enabled": true,
    "source": "",
-   "created": 1794459674.679903,
-   "next_ts": 1795274100.0,
-   "last_run": 1795272304.6103108,
-   "runs": 13,
-   "last_result": "ran"
-  },
-  {
-   "id": "r85feeb",
-   "name": "The short video creation you requested has finished.",
-   "kind": "say",
-   "builtin": "",
-   "text": "The short video creation you requested has finished.",
-   "trigger": {
-    "type": "idle",
-    "minutes": 15,
-    "cooldown": 20
-   },
-   "options": {},
-   "deliver": "voice",
-   "agent": "general",
-   "minutes": 10,
-   "quiet": true,
-   "system": false,
-   "enabled": true,
-   "source": "",
-   "created": 1795156723.000226,
-   "next_ts": 0.0,
-   "last_run": 1795169323.549213,
-   "runs": 3,
-   "last_result": "ran"
-  },
-  {
-   "id": "re132b1",
-   "name": "The Short you requested from YouTube is finished.",
-   "kind": "say",
-   "builtin": "",
-   "text": "The Short you requested from YouTube is finished.",
-   "trigger": {
-    "type": "idle",
-    "minutes": 15,
-    "cooldown": 20
-   },
-   "options": {},
-   "deliver": "voice",
-   "agent": "general",
-   "minutes": 10,
-   "quiet": true,
-   "system": false,
-   "enabled": true,
-   "source": "",
-   "created": 1795166135.672178,
-   "next_ts": 0.0,
-   "last_run": 1795169323.579524,
+   "created": 1796993913.5840151,
+   "next_ts": 1797486300.0,
+   "last_run": 1797160510.508676,
    "runs": 2,
-   "last_result": "ran"
+   "last_result": "skipped: missed by 5377 min"
   }
  ],
  "seeded": true

@@ -1,0 +1,13 @@
+JARVIS Features List:
+
+1. System Status: Check CPU, RAM, GPU, computer performance.
+2. Vision: Analyze screen or webcam image.
+3. Task Management: Monitor topics, background research tasks.
+4. Computer Control: Volume, brightness, window management (minimize, maximize, close applications), media playback, keyboard shortcuts, screenshots.
+5. Search: Web search, news, price comparison, flight finder, weather report.
+6. File Management: List, create, delete, move, copy, rename, read, write, find files and folders. Analyze uploaded files (summarize PDF, transcribe audio/video, OCR images, etc.).
+7. Coding: Write, edit, explain, run, or build code files.
+8. Communication: Send WhatsApp/Telegram messages, WhatsApp voice/video calls.
+9. Media: Play videos/music (YouTube, Spotify, local files).
+10. Productivity: Set reminders, manage timers, take notes in Obsidian.
+11. Other: Sing songs, quizzes, document review, God's Eye Earth observation.

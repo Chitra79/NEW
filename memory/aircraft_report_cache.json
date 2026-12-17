@@ -1,9 +1,24 @@
 {
  "places": {
-  "Bardiya, Nepal": {
-   "lat": 28.3714635,
-   "lon": 81.4515431,
-   "name": "बर्दिया, लुम्बिनी प्रदेश, नेपाल"
+  "Bardiya National Park": {
+   "lat": 28.4806398,
+   "lon": 81.4565778,
+   "name": "बर्दिया राष्ट्रिय निकुञ्‍ज, बर्दिया, लुम्बिनी प्रदेश, नेपाल"
+  },
+  "Nepal": {
+   "lat": 28.3780464,
+   "lon": 83.9999901,
+   "name": "नेपाल"
+  },
+  "NepalGunj Airport": {
+   "lat": 28.1023045,
+   "lon": 81.6622794,
+   "name": "Nepalgunj Airport, Airport Road, Manikapur, Nepalgunj-20, नेपालगञ्ज, NSMC-24 | Khas Karkan"
+  },
+  "Nepalgunj": {
+   "lat": 28.1023045,
+   "lon": 81.6622794,
+   "name": "Nepalgunj Airport, Ganesh Thapa Road, Baba Ghat Tol, Santi Bazar, Nepalgunj-20, नेपालगञ्ज,"
   }
  }
 }

@@ -1,0 +1,46 @@
+{
+ "id": "t1217b19ef1",
+ "agent": "general",
+ "title": "Find 20 Angular Developer jobs in Dubai, checking LinkedIn and comp…",
+ "task": "Find 20 Angular Developer jobs in Dubai, checking LinkedIn and company careers websites. Focus on positions requiring 1-3 years of experience. Compile an Excel spreadsheet with Company Name, Application Link, Job Requirements, and Salary (if listed).",
+ "origin": "desk",
+ "deliver": "voice",
+ "status": "running",
+ "created": 1797484934.193434,
+ "started": 1797484934.202751,
+ "finished": 0.0,
+ "not_before": 0.0,
+ "budget": {
+  "minutes": 20,
+  "rounds": 40
+ },
+ "used": {
+  "rounds": 1,
+  "seconds": 43.7
+ },
+ "attempts": 0,
+ "quota_until": 0.0,
+ "wrap_up": false,
+ "notes_in": [],
+ "events": [
+  {
+   "t": 1797484934.197325,
+   "kind": "state",
+   "text": "queued"
+  },
+  {
+   "t": 1797484934.203149,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1797484973.015798,
+   "kind": "tool",
+   "text": "search_web \"Angular Developer\" jobs Dubai 1..3 years OR junior OR mid"
+  }
+ ],
+ "files": [],
+ "result": "",
+ "report": "",
+ "error": ""
+}

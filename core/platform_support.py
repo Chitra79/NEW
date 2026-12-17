@@ -170,3 +170,13 @@ def describe_for_model(support: Support) -> list[str]:
 def describe_for_user(support: Support) -> list[str]:
     """One line per note, for the activity log at startup."""
     return [f"SYS: {note}" for note in support.notes]
+
+
+def choose_qt_audio_backend() -> None:
+    """Avoid Qt Multimedia crashing on Linux when PipeWire isn't running."""
+    if platform.system() != "Linux":
+        return
+    if os.environ.get("QT_MEDIA_BACKEND"):
+        return
+    if not os.environ.get("PIPEWIRE_RUNTIME_DIR") and not shutil.which("pw-cli"):
+        os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")

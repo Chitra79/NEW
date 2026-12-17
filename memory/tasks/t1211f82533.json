@@ -1,0 +1,46 @@
+{
+ "id": "t1211f82533",
+ "agent": "general",
+ "title": "world news on international headlines, conflict, diplomacy, global…",
+ "task": "world news on international headlines, conflict, diplomacy, global politics and business",
+ "origin": "desk",
+ "deliver": "voice",
+ "status": "cancelled",
+ "created": 1797000912.971895,
+ "started": 1797000912.978312,
+ "finished": 1797001001.033792,
+ "not_before": 0.0,
+ "budget": {
+  "minutes": 15,
+  "rounds": 40
+ },
+ "used": {
+  "rounds": 0,
+  "seconds": 0.0
+ },
+ "attempts": 0,
+ "quota_until": 0.0,
+ "wrap_up": false,
+ "notes_in": [],
+ "events": [
+  {
+   "t": 1797000912.9726741,
+   "kind": "state",
+   "text": "queued"
+  },
+  {
+   "t": 1797000912.97866,
+   "kind": "state",
+   "text": "running"
+  },
+  {
+   "t": 1797001001.034357,
+   "kind": "state",
+   "text": "cancelled"
+  }
+ ],
+ "files": [],
+ "result": "",
+ "report": "",
+ "error": ""
+}
